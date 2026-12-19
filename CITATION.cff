@@ -1,0 +1,29 @@
+# Generated from https://github.com/soodoku/soodoku.github.io/blob/main/research/catalog.json
+# Edit the catalog, not this file.
+cff-version: 1.2.0
+message: If you use these materials, please cite the paper.
+title: "Replication materials for: All in the Eye of the Beholder: Partisan Affect and Ideological Accountability"
+authors:
+  - given-names: "Gaurav"
+    family-names: "Sood"
+  - given-names: "Shanto"
+    family-names: "Iyengar"
+repository-code: "https://github.com/soodoku/partisan_accountability"
+url: "https://gsood.com/research/all-in-the-eye-of-the-beholder-partisan-affect-and-ideological-accountability/"
+preferred-citation:
+  type: generic
+  title: "All in the Eye of the Beholder: Partisan Affect and Ideological Accountability"
+  authors:
+    - given-names: "Gaurav"
+      family-names: "Sood"
+    - given-names: "Shanto"
+      family-names: "Iyengar"
+  collection-title: "The Feeling, Thinking Citizen: Essays in Honor of Milton Lodge"
+  collection-type: book
+  publisher:
+    name: "Routledge"
+  start: "195"
+  end: "227"
+  year: 2018
+  doi: "10.4324/9781351215947-11"
+  url: "https://doi.org/10.4324/9781351215947-11"
