@@ -13,9 +13,6 @@
 # aggregate(ccesp$sen1.meanvote, list(ccesp$sen1.party), mean, na.rm = T)
 # pid7n: lower values = dem.
 
-# Set Working dir.
-setwd(githubdir)
-
 # Load library
 library(lme4)
 library(goji)
@@ -23,9 +20,9 @@ library(plyr)
 library(texreg)
 
 # CCES data
-source("in-n-out/scripts/cces_recode.R")
+source("scripts/cces_recode.R")
 
-#load("in-n-out/data/cces06r_s.Rdata")
+#load("data/cces06r_s.Rdata")
 
 # Initialize New Variables
 # Strong partisan
@@ -44,11 +41,11 @@ sociodem <- c("age", "female", "educ", "marital", "race")
 
 a <- cces06[!is.na(cces06$pid3), c("sen1.approve", "cvote.sen1", "cself.vote", "vote.sen1",
 	                               "self.vote", "pvote.sen1", "sen1.party", "sen1.inparty",
-	                               "sen1.inpparty", "pid3", "pidstr", "sen1.dw1", sociodem)]
+	                               "sen1.inpparty", "pid3", "pidstr", "sen1.dw1", "sen1.id", sociodem)]
 a <- cbind(a, a1 = rep(0, nrow(a)))
 b <- cces06[!is.na(cces06$pid3), c("sen2.approve", "cvote.sen2", "cself.vote", "vote.sen2",
 	                               "self.vote", "pvote.sen2", "sen2.party", "sen2.inparty",
-	                               "sen2.inpparty","pid3", "pidstr", "sen2.dw1", sociodem)]
+	                               "sen2.inpparty","pid3", "pidstr", "sen2.dw1", "sen2.id", sociodem)]
 b <- cbind(b, a1 = rep(1, nrow(b)))
 names(a) <- names(b)
 comb <- rbind(a, b)
@@ -63,21 +60,19 @@ comb$absdiff4 <- with(comb, zero1(abs(vote.sen2 - pvote.sen2)))
 # Extremity
 comb$extreme <- ifelse(comb$sen2.party == "Republican", zero1(-comb$vote.sen2), zero1(comb$vote.sen2))
 
-# Sidedness
-comb$sameside <- ((comb$pid3 == 'Republican' & comb$cvote.sen2 > comb$cself.vote) |
-	              (comb$pid3 == 'Democrat' & comb$cvote.sen2 < comb$cself.vote))
-
-comb$oppside  <- ((comb$pid3 == 'Republican' & comb$cvote.sen2 < comb$cself.vote) |
-	              (comb$pid3 == 'Democrat' & comb$cvote.sen2 > comb$cself.vote))
-
-comb$samesidep <- ((comb$pid3 == 'Republican' & comb$pvote.sen2 > comb$self.vote) |
-	               (comb$pid3 == 'Democrat' & comb$pvote.sen2 < comb$cself.vote))
-
-comb$oppsidep  <- ((comb$pid3 == 'Republican' & comb$pvote.sen2 < comb$self.vote) |
-	               (comb$pid3 == 'Democrat' & comb$pvote.sen2 > comb$cself.vote))
+# Higher scores are more liberal. Ties belong to neither direction.
+direction <- ifelse(comb$pid3 == "Democrat", 1, -1)
+actual <- direction * (comb$cvote.sen2 - comb$cself.vote)
+perceived <- direction * (comb$pvote.sen2 - comb$self.vote)
+comb$sameside <- actual > 0
+comb$oppside <- actual < 0
+comb$samesidep <- perceived > 0
+comb$oppsidep <- perceived < 0
 
 # Partisans only
 comb$partisans <- comb$pid3 != 'Independent'
+
+comb$outparty <- as.integer(comb$partisans & comb$sen2.inparty == 0)
 
 # Long form subsets
 combp <- subset(comb, comb$pid3 == 'Republican' | comb$pid3 == 'Democrat')
@@ -86,8 +81,8 @@ combi <- subset(comb, comb$pid3 == 'Independent')
 # Appendix C1
 # -----------------
 # Replicates Table 3
-l1 <- lmer(sen2.approve ~ sen2.inparty + partisans + absdiff + I(absdiff*sen2.inparty) + I(absdiff*partisans) + (1|a1), data = comb)
-l2 <- lmer(sen2.approve ~ sen2.inparty + partisans + absdiff + I(absdiff*sen2.inparty) + I(absdiff*partisans) + age + as.factor(educ) + female + as.factor(race) + as.factor(marital) + (1|a1), data = comb)
+l1 <- lmer(sen2.approve ~ sen2.inparty + outparty + absdiff + I(absdiff*sen2.inparty) + I(absdiff*outparty) + (1|a1), data = comb)
+l2 <- lmer(sen2.approve ~ sen2.inparty + outparty + absdiff + I(absdiff*sen2.inparty) + I(absdiff*outparty) + age + as.factor(educ) + female + as.factor(race) + as.factor(marital) + (1|a1), data = comb)
 
 out <- texreg(list(l1, l2), custom.coef.names = 
                             c("Intercept", "In-Party", "Out-Party", "Abs. Diff.", "Abs. Diff.*In-Party", "Abs. Diff.*Out-Party", "Age", 
@@ -97,12 +92,12 @@ out <- texreg(list(l1, l2), custom.coef.names =
                              fontsize = "tiny", caption.above=T, leading.zero  =  F,
                              caption = "Relationship between approval and ideology", label = "tab:robustness")
 
-# fileConn <- file("in-n-out/Appendtable.tex")
+# fileConn <- file("Appendtable.tex")
 # writeLines(out, fileConn)
 # close(fileConn)
 
 # To output to Word (press)
-htmlreg(list(l1, l2), file = "in-n-out/texreg.doc",
+htmlreg(list(l1, l2), file = "texreg.doc",
                       inline.css = FALSE, doctype = TRUE, html.tag = TRUE,
                       head.tag = TRUE, body.tag = TRUE, 
                       custom.coef.names = c("Intercept", "In-Party", "Out-Party", "Abs. Diff.", "Abs. Diff.*In-Party",
@@ -116,67 +111,46 @@ htmlreg(list(l1, l2), file = "in-n-out/texreg.doc",
 l1 <- lmer(sen2.approve ~ partisans + sen2.inparty + I(absdiff3*sen2.inparty) + (1|a1), data = comb)
 l2 <- lmer(sen2.approve ~ partisans + absdiff*sen2.inparty + age + as.factor(educ) + female + as.factor(race) + as.factor(marital) + (1|a1), data = comb)
 
-# How to do this:
-# aggregate pvote by unique dwnom, and PID of respondent
-combpd <- subset(comb, comb$pid3 == 'Democrat')
-combpr <- subset(comb, comb$pid3 == 'Republican')
-a <- ddply(combpd, c("sen2.dw1"), summarise, mean = mean(pvote.sen2))[-95, ]
-b <- ddply(combpr, c("sen2.dw1"), summarise, mean = mean(pvote.sen2))[-95, ]
-
-# DW-Nom ranges for Ds
-range(combp$sen2.dw1[combp$sen2.party == 'Democrat'], na.rm = T)
-# -0.497 -0.216
-
-# DW-Nom ranges for Rs
-range(combp$sen2.dw1[combp$sen2.party == 'Republican'], na.rm = T)
-#  -0.052  0.900
+# Each senator contributes once to each party's comparison, including
+# senators with identical rounded scores.
+by_senator <- function(party) {
+  ddply(subset(combp, pid3 == party & sen2.party %in% c("Democrat", "Republican")),
+        c("sen2.id", "sen2.party", "sen2.dw1"), summarise,
+        mean = mean(pvote.sen2, na.rm = TRUE))
+}
+a <- by_senator("Democrat")
+b <- by_senator("Republican")
+stopifnot(identical(a$sen2.id, b$sen2.id), !anyDuplicated(a$sen2.id))
+democratic <- a$sen2.party == "Democrat"
+republican <- a$sen2.party == "Republican"
 
 # Higher values mean more liberal
 # How on average Dems. perceive Dems. - How on average Republicans perceive Dems.
-a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052]
+a$mean[democratic] - b$mean[democratic]
 # More Negative - Less Negative -.4 - (-.2) = Negative
-a$mean[a$sen2.dw1 > -.051] - b$mean[a$sen2.dw1 > -.051]
+a$mean[republican] - b$mean[republican]
 
-cor(a$sen2.dw1[a$sen2.dw1 > 0], a$mean[a$sen2.dw1 > 0] - b$mean[a$sen2.dw1 > 0])
-
-
-# Plot of Democratic Officials
-# As they become more liberal, Democrats perceptions ought to be 
-# As difference becomes greater, 
-plot(a$sen2.dw1[a$sen2.dw1 < -.052], a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052])
-abline(lm(I(a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052]) ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-
-abline(lm(a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052] ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-
-# Plot of Democratic Officials
-plot(a$sen2.dw1[a$sen2.dw1 < -.272], a$mean[a$sen2.dw1 < -.272], ylim=c(0,.75), col="blue")
-points(a$sen2.dw1[a$sen2.dw1 < -.272], b$mean[a$sen2.dw1 < -.272], ylim=c(0,.75), col="red")
-lines(abline(lm(a$mean[a$sen2.dw1 < -.272] ~ a$sen2.dw1[a$sen2.dw1 < -.272])), col="blue")
-lines(abline(lm(b$mean[a$sen2.dw1 < -.272] ~ a$sen2.dw1[a$sen2.dw1 < -.272])), col="red")
-
-plot(a$sen2.dw1[a$sen2.dw1 > -.052], a$mean[a$sen2.dw1 > -.052], ylim=c(-.75,0), col="blue")
-points(a$sen2.dw1[a$sen2.dw1 > -.052], b$mean[a$sen2.dw1 > -.052], col="red")
-lines(abline(lm(a$mean[a$sen2.dw1 > -.052] ~ a$sen2.dw1[a$sen2.dw1 > -.052])), col="blue")
-lines(abline(lm(b$mean[a$sen2.dw1 > -.052] ~ a$sen2.dw1[a$sen2.dw1 > -.052])), col="red")
+cor(a$sen2.dw1[republican], a$mean[republican] - b$mean[republican])
 
 
-lines(lowess(a$mean[a$sen2.dw1 < -.252] ~a$sen2.dw1[a$sen2.dw1 < -.252], f=.5), col="blue")
-lines(lowess(b$mean[a$sen2.dw1 < -.252] ~a$sen2.dw1[a$sen2.dw1 < -.252], f =.5), col="red")
+plot(a$sen2.dw1[democratic], a$mean[democratic] - b$mean[democratic])
+abline(lm(I(a$mean[democratic] - b$mean[democratic]) ~ a$sen2.dw1[democratic]))
 
-tiff("in-n-out/figs/perceptions.tiff", width = 580)
+for (group in list(democratic, republican)) {
+  score <- a$sen2.dw1[group]
+  plot(score, a$mean[group], ylim = range(a$mean[group], b$mean[group]), col = "blue")
+  points(score, b$mean[group], col = "red")
+  abline(lm(a$mean[group] ~ score), col = "blue")
+  abline(lm(b$mean[group] ~ score), col = "red")
+  lines(lowess(score, a$mean[group], f = .5), col = "blue")
+  lines(lowess(score, b$mean[group], f = .5), col = "red")
+}
+
+tiff("figs/perceptions.tiff", width = 580)
 par(mfrow = c(1, 2))
-boxplot(-a$mean[a$sen2.dw1 > -.052], -b$mean[a$sen2.dw1 > -.052], names = c("Democrats", "Republicans"), main = "Republican Senators")
-boxplot(-a$mean[a$sen2.dw1 < -.252], -b$mean[a$sen2.dw1 < -.252], names = c("Democrats", "Republicans"), main = "Democratic Senators")
+boxplot(-a$mean[republican], -b$mean[republican], names = c("Democrats", "Republicans"), main = "Republican Senators")
+boxplot(-a$mean[democratic], -b$mean[democratic], names = c("Democrats", "Republicans"), main = "Democratic Senators")
 dev.off()
-
-abline(lm(I(a$mean[a$sen2.dw1 < -.052]) ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-abline(lm(I(b$mean[a$sen2.dw1 < -.052]) ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-
-# Plot
-plot(a$sen2.dw1[a$sen2.dw1 > -.051], a$mean[a$sen2.dw1 > -.051])
-abline(lm(I(a$mean[a$sen2.dw1 > -.051]) ~ a$sen2.dw1[a$sen2.dw1 > -.051]))
-abline(lm(I(b$mean[a$sen2.dw1 > -.051]) ~ a$sen2.dw1[a$sen2.dw1 > -.051]))
-
 
 # Table 2
 # How do respondents account for actual distances
@@ -243,7 +217,7 @@ summary(lmer(sen2.approve ~ absdiff3 + (1|a1), data = combp[combp$sen2.inpparty 
 b <- combp[!is.na(combp$sen2.inparty) & combp$sen2.inparty == 0 & !is.na(combp$sen2.approve) & !is.na(combp$absdiff), ]
 plot(b$absdiff, b$sen2.approve, col="white", 
 xlab = "Absolute Distance", 
-ylab = "Feeling Thermometer")
+ylab = "Approval")
 lines(lowess(b$absdiff, b$sen2.approve))
 b <- combp[!is.na(combp$sen2.inparty) & combp$sen2.inparty == 1 & !is.na(combp$sen2.approve) & !is.na(combp$absdiff), ]
 lines(lowess(b$absdiff, b$sen2.approve))
@@ -262,8 +236,8 @@ summary(lmer(sen2.approve ~ absdiff3 + (1|a1), data = combp[combp$sen2.inparty =
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Lowess plot
 # ~~~~~~~~~~~~~~~~~~~~~~~~
-# Present: pdf("in-n-out/figs/realDiffApproveLowessPresent.pdf")
-tiff("in-n-out/figs/realDiffApproveLowess.tiff")
+# Present: pdf("figs/realDiffApproveLowessPresent.pdf")
+tiff("figs/realDiffApproveLowess.tiff")
 b <- combp[!is.na(combp$sen2.inparty) & combp$sen2.inparty == 0 & !is.na(combp$sen2.approve) & !is.na(combp$absdiff), ]
 plot(b$absdiff, b$sen2.approve, col = "white",
      xlab = "Actual Ideological Distance", 
@@ -281,7 +255,7 @@ dev.off()
 
 # Linear Reg. Plot
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-tiff("in-n-out/figs/realDiffApproveLinear.tiff")
+tiff("figs/realDiffApproveLinear.tiff")
 b <- combp[!is.na(combp$sen2.inparty) & combp$sen2.inparty == 0 & !is.na(combp$sen2.approve) & !is.na(combp$absdiff), ]
 outpart <- lm(b$sen2.approve ~ b$absdiff) 
 plot(b$absdiff, b$sen2.approve, col = "white", 
@@ -304,7 +278,7 @@ dev.off()
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Lowess plot
 # ~~~~~~~~~~~~~~~~~~~~~~~~
-pdf("in-n-out/figs/perceivedDiffApproveLowess.pdf")
+pdf("figs/perceivedDiffApproveLowess.pdf")
 b <- combp[!is.na(combp$sen2.inparty) & combp$sen2.inparty == 0 & !is.na(combp$sen2.approve) & !is.na(combp$absdiff3), ]
 plot(b$absdiff3, b$sen2.approve, col="white", 
 xlab = "Perceived Ideological Distance", 
@@ -322,7 +296,7 @@ dev.off()
 
 # Linear Reg. Plot
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-pdf("in-n-out/figs/perceivedDiffApproveLinear.pdf")
+pdf("figs/perceivedDiffApproveLinear.pdf")
 b<- combp[!is.na(combp$sen2.inparty) & combp$sen2.inparty == 0 & !is.na(combp$sen2.approve) & !is.na(combp$absdiff3), ]
 outpart <- lm(b$sen2.approve ~ b$absdiff3) 
 plot(b$absdiff3, b$sen2.approve, col="white", 
@@ -415,7 +389,7 @@ with(comb[comb$pid3 == "Democrat" & comb$sen2.inparty == 0, ], cor(pvote.sen2 - 
 
 # Errors by sidedness
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# People make more errors when in-party elite is more extreme than them than when she is more moderate than them
+# Compare errors by perceived direction relative to the respondent.
 with(combp[combp$samesidep == 1 & combp$sen2.inparty == 1, ], mean(absdiff4, na.rm = T))
 with(combp[combp$oppsidep == 1 & combp$sen2.inparty == 1, ], mean(absdiff4, na.rm = T))
 
@@ -467,9 +441,9 @@ with(cces06, table(gov.pparty, gov.party, useNA="always"))
 # Plotting Diff. b/w/ Voters and b/w Senators or voters and Senators
 # Divergence across parties
 pdf()
-plot(density(ccesp$cself.vote[ccesp$pid3 == 'Republican'], bw=.25), col="red", ylim=c(0,1.1))
-lines(density(ccesp$cself.vote[ccesp$pid3 == 'Democrat'], bw=.25), col="blue")
+plot(density(ccesp$cself.vote[ccesp$pid3 == 'Republican'], bw=.25, na.rm=TRUE), col="red", ylim=c(0,1.1))
+lines(density(ccesp$cself.vote[ccesp$pid3 == 'Democrat'], bw=.25, na.rm=TRUE), col="blue")
 
-plot(density(comb$vote.sen2[!is.na(comb$sen2.party) & comb$sen2.party == 'Republican' & !is.na(comb$vote.sen2)], bw=.22), col="red", xlim=c(-2,1.8), ylim=c(0,1.4))
-lines(density(comb$vote.sen2[!is.na(comb$sen2.party) &  comb$sen2.party == 'Democrat'], bw=.22), col="blue")
+plot(density(comb$vote.sen2[!is.na(comb$sen2.party) & comb$sen2.party == 'Republican' & !is.na(comb$vote.sen2)], bw=.22, na.rm=TRUE), col="red", xlim=c(-2,1.8), ylim=c(0,1.4))
+lines(density(comb$vote.sen2[!is.na(comb$sen2.party) &  comb$sen2.party == 'Democrat'], bw=.22, na.rm=TRUE), col="blue")
 dev.off()
