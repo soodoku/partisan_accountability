@@ -12,7 +12,7 @@
     - [Analysis Script](scripts/approve.R)
 
 * **CCES (Tables 2 and 3; Appendix Tables C1 and D1; Figures 2 and 3)**
-    - [CCES Data](data/cces06r.rdata) (.Rdata)
+    - [CCES Data](data/cces_2006_common.RData) (.Rdata)
     - [DW-Nominate Data for Senate](data/dwnominate.senate.DTA) (.dta)
     - [Recode Script](scripts/cces_recode.R)
     - [Analysis Script](scripts/cces_analysis.R)
@@ -21,6 +21,40 @@
     - [Data](data/yg_exp.csv)
     - [Script](scripts/yg_exp.R)
     - [Screenshot of the experiment](figs/yg_screenshot.tif)
+
+### Running the analyses
+
+Run the linked scripts from the repository root with Rscript. Install car,
+foreign, lme4, ltm, plyr, texreg and [goji](https://github.com/gojiplus/goji).
+`Rscript --vanilla scripts/check.R` runs all three analyses and checks the
+coding and samples. The scripts write figures to `figs/` and may replace
+`Rplots.pdf` and `texreg.doc` in the repository root.
+
+### Reading the results
+
+* The experiment includes Democratic position 5 in the party-match models.
+  This raises the number of observations with a rating and a self-placement
+  from 684 to 914 for spending and from 704 to 935 for abortion. Table 4
+  compares assigned positions directly, so its cell means are unchanged.
+* [Party codes](https://voteview.com/articles/data_help_parties) 100 and 200
+  denote Democrats and Republicans, respectively. For governors we use the
+  recorded governor affiliation when available and omit the ambiguous Virginia
+  Warner CF score. Reassigning four Democratic senator records changes the
+  Democratic approval slope on the rescaled CF score from .1170 to .1156
+  with state indicators. All four lack a DW-NOMINATE score.
+  The governor and president models exclude senators. Clustering by name
+  treats different spellings of a name as separate groups.
+* The CCES joint scale uses six items. Higher scores are more liberal.
+  For Democrats a higher senator score is farther in the party direction,
+  and for Republicans a lower score is farther in the party direction.
+  Equal scores fall in neither group. Wholly unanswered batteries yield
+  missing scores. The in-party perceived-distance analysis now uses 27,386
+  ratings instead of 30,239. The appendix compares each partisan group
+  with independents. The historical models use a random intercept for
+  senator slot (two levels), which leaves repeated ratings by a respondent
+  unaccounted for. Some fits have zero estimated variance components.
+  The historical perception comparisons assume separately fitted scores
+  share a unit and origin. Their magnitudes depend on that assumption.
 
 ### Suggested Citation
 

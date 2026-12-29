@@ -26,7 +26,8 @@ ols <- function(form, data, robust=FALSE, cluster=NULL,digits=3){
 		m <- dim(table(clus[,cluster]))
 		dfc <- (m/(m-1))*((n-1)/(n-k))
 		uclust  <- apply(resid(r1)*X,2, function(x) tapply(x, clus[,cluster], sum))
-		se <- sqrt(diag(solve(crossprod(X)) %*% (t(uclust) %*% uclust) %*% solve(crossprod(X)))*dfc)   
+		# Sum squared cluster contributions to avoid negative variances from cancellation.
+		se <- sqrt(colSums((uclust %*% solve(crossprod(X)))^2) * dfc)
 		res <- cbind(coef(r1),se)
 	}
 	res <- cbind(res,res[,1]/res[,2],(1-pnorm(abs(res[,1]/res[,2])))*2)

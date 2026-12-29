@@ -1,11 +1,8 @@
 #   
 #  Approval Data
 
-# Set Directory
-setwd(githubdir)
-
 # Loading Functions and libraries
-source("in-n-out/scripts/robustse.R")
+source("scripts/robustse.R")
 
 # Load libs.
 library(car)
@@ -14,25 +11,33 @@ library(lme4)
 library(splines)
 
 # Get Data
-alldat <- read.csv(file = "in-n-out/data/polldwcf.csv")
-alldat <- alldat[is.na(alldat$party) | alldat$party != '328', ]
+alldat <- read.csv(file = "data/polldwcf.csv")
+# The governor file identifies the officeholder directly. The 2004 Virginia
+# surname key gives the governor the same CF score as the other party's senator.
+governor <- with(alldat, type == "Governor" & !is.na(nga.party))
+alldat$cfscore[governor & alldat$cfkey %in% "VAwarner2004"] <- NA_real_
+alldat$party[governor] <- alldat$nga.party[governor]
+alldat <- subset(alldat, party %in% c("100", "200", "Democrat", "Republican") & !is.na(name))
 
 # Add state ideology data
 # Via Warshaw/Tausanovitch
-wt     <- read.csv("in-n-out/data/states_estimates.csv")
+wt     <- read.csv("data/states_estimates.csv")
 wt     <- subset(wt, select = c("mrp_estimate", "mrp_sd", "abb", "raw_mean", "raw_sd", "dem_2008", "dem_2004"))
 alldat <- merge(alldat, wt, by.x = "statecode", by.y = "abb", all.x = T, all.y = F)
 
-wt2     <- read.csv("in-n-out/data/states_parties_estimates.csv")
+wt2     <- read.csv("data/states_parties_estimates.csv")
 wt2     <- subset(wt2, select = c("state_num", "dems.mean", "dems.sd", "reps.mean", "reps.sd", "ind.mean", "ind.sd", "abb"))
 alldat  <- merge(alldat, wt2, by.x = "statecode", by.y = "abb", all.x = T, all.y = F)
  
 # Recode
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Fix the party situation
-alldat$party <- car::recode(alldat$party, "100 = 'Republican';200 = 'Democrat'")
+alldat$party <- car::recode(alldat$party, "100 = 'Democrat';200 = 'Republican'")
 alldat$dem   <- alldat$party == 'Democrat'
 alldat$rep   <- alldat$party == 'Republican'
+
+alldat$in.approve <- with(alldat, ifelse(dem, dem.approve, rep.approve))
+alldat$out.approve <- with(alldat, ifelse(dem, rep.approve, dem.approve))
 
 # Year as Factor
 alldat$yearf <- as.factor(alldat$year)
@@ -76,53 +81,53 @@ senr <- alldat[!is.na(alldat$name) & alldat$type ==  "Senator" & alldat$party ==
 
 # GovPres
 # Dems.
-gpd <- alldat[!is.na(alldat$name) & alldat$type != "President" & alldat$party ==  'Democrat',]
+gpd <- alldat[!is.na(alldat$name) & alldat$type != "Senator" & alldat$party ==  'Democrat',]
 # Republican GPs
-gpr <- alldat[!is.na(alldat$name) & alldat$type != "President" & alldat$party ==  'Republican',]
+gpr <- alldat[!is.na(alldat$name) & alldat$type != "Senator" & alldat$party ==  'Republican',]
 
-# Democratic Reps only
+# Democratic officeholders
 alld <- alldat[!is.na(alldat$name) & alldat$party ==  'Democrat',]
 
-# Republican Reps only
+# Republican officeholders
 allr <- alldat[!is.na(alldat$name) & alldat$party ==  'Republican',]
 
-length(unique(allr$pollid)) # [1] 1938
-length(unique(alld$pollid)) # [1] 1538
+length(unique(allr$pollid))
+length(unique(alld$pollid))
 
 # Analyses
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Just raw relationship between support and dw-nom
 with(send, plot(dwnom1,dem.approver, col = "white", ylim = c(.2,1)))
-with(send, lines(lowess(dwnom1, dem.approver)))
-with(send, lines(lowess(dwnom1, rep.approver)))
+with(subset(send, !is.na(dwnom1)), lines(lowess(dwnom1, dem.approver)))
+with(subset(send, !is.na(dwnom1)), lines(lowess(dwnom1, rep.approver)))
 
 with(senr[!is.na(senr$dwnom1),], plot(dwnom1,dem.approver, col = "white", ylim = c(.2,1)))
 with(senr[!is.na(senr$dwnom1),], lines(lowess(dwnom1, dem.approver)))
 with(senr[!is.na(senr$dwnom1),], lines(lowess(dwnom1, rep.approver)))
 
 with(sena, plot(abs(dwnom1), seq(.2,.8,length.out=nrow(sena)), col = "white"))
-with(sena[!is.na(sena$in.approver),], lines(lowess(abs(dwnom1), in.approver, f = 1)))
-with(sena[!is.na(sena$in.approver),], lines(lowess(abs(dwnom1), out.approver, f = 1)))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], lines(lowess(abs(dwnom1), in.approver, f = 1)))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], lines(lowess(abs(dwnom1), out.approver, f = 1)))
 
 with(send, plot(z1dw1, seq(0,1,length.out = nrow(send)), col = "white"))
-with(send[!is.na(send$dem.approver),], lines(lowess(z1dw1, dem.approver, f = .9)))
-with(send[!is.na(send$dem.approver),], lines(lowess(z1dw1, rep.approver, f = .9)))
+with(send[!is.na(send$dem.approver) & !is.na(send$dwnom1),], lines(lowess(z1dw1, dem.approver, f = .9)))
+with(send[!is.na(send$dem.approver) & !is.na(send$dwnom1),], lines(lowess(z1dw1, rep.approver, f = .9)))
 
 with(senr, plot(z1dw1, seq(0,1,length.out = nrow(senr)), col = "white"))
 with(senr[!is.na(senr$dem.approver) & !is.na(senr$dwnom1),], lines(lowess(z1dw1, dem.approver, f = .9)))
 with(senr[!is.na(senr$dem.approver) & !is.na(senr$dwnom1),], lines(lowess(z1dw1, rep.approver, f = .9)))
 
 # Linear Regression
-with(sena[!is.na(sena$in.approver),], summary(lm(out.approver ~ zero1(abs(dwnom1)))))
-with(sena[!is.na(sena$in.approver),], summary(lm(in.approver ~ zero1(abs(dwnom1)))))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], summary(lm(out.approver ~ zero1(abs(dwnom1)))))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], summary(lm(in.approver ~ zero1(abs(dwnom1)))))
 # with splines
 
-with(sena[!is.na(sena$in.approver),], summary(lm(in.approver ~ ns(zero1(abs(dwnom1)),2))))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], summary(lm(in.approver ~ ns(zero1(abs(dwnom1)),2))))
 
 # For Paper
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-#pdf("in-n-out/figs/ApproveInOutDW.pdf")
-tiff("in-n-out/figs/ApproveInOutDW.tiff")
+#pdf("figs/ApproveInOutDW.pdf")
+tiff("figs/ApproveInOutDW.tiff")
 par(mar = c(5,5,2,2)+0.1, bg = "white")
 plot(abs(sena$dwnom1), 
 seq(.2,.8,length.out = nrow(sena)), 
@@ -139,8 +144,8 @@ axis(2, seq(.2, .8, .1), las = 1, tck = -.015,  col.axis = "#333333", col = '#33
 axis(1, seq(0,1,.1), tck = -.015, col = '#333333', labels = nolead0s(round(seq(0, 1, .1),2)), col.axis = "#333333")
 text(.8,.3,  "Out-Party",cex = .8, col = "#aacc00")
 text(.8,.62, "In-Party", cex = .8,)
-with(sena[!is.na(sena$in.approver),], lines(lowess(abs(dwnom1), in.approver, f = 1),  lwd = 2, lty = 1))
-with(sena[!is.na(sena$in.approver),], lines(lowess(abs(dwnom1), out.approver, f = 1), lwd = 2, lty = 2, col = "#aacc00"))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], lines(lowess(abs(dwnom1), in.approver, f = 1),  lwd = 2, lty = 1))
+with(sena[!is.na(sena$in.approver) & !is.na(sena$dwnom1),], lines(lowess(abs(dwnom1), out.approver, f = 1), lwd = 2, lty = 2, col = "#aacc00"))
 dev.off()
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`
