@@ -41,11 +41,11 @@ sociodem <- c("age", "female", "educ", "marital", "race")
 
 a <- cces06[!is.na(cces06$pid3), c("sen1.approve", "cvote.sen1", "cself.vote", "vote.sen1",
 	                               "self.vote", "pvote.sen1", "sen1.party", "sen1.inparty",
-	                               "sen1.inpparty", "pid3", "pidstr", "sen1.dw1", sociodem)]
+	                               "sen1.inpparty", "pid3", "pidstr", "sen1.dw1", "sen1.id", sociodem)]
 a <- cbind(a, a1 = rep(0, nrow(a)))
 b <- cces06[!is.na(cces06$pid3), c("sen2.approve", "cvote.sen2", "cself.vote", "vote.sen2",
 	                               "self.vote", "pvote.sen2", "sen2.party", "sen2.inparty",
-	                               "sen2.inpparty","pid3", "pidstr", "sen2.dw1", sociodem)]
+	                               "sen2.inpparty","pid3", "pidstr", "sen2.dw1", "sen2.id", sociodem)]
 b <- cbind(b, a1 = rep(1, nrow(b)))
 names(a) <- names(b)
 comb <- rbind(a, b)
@@ -111,71 +111,46 @@ htmlreg(list(l1, l2), file = "texreg.doc",
 l1 <- lmer(sen2.approve ~ partisans + sen2.inparty + I(absdiff3*sen2.inparty) + (1|a1), data = comb)
 l2 <- lmer(sen2.approve ~ partisans + absdiff*sen2.inparty + age + as.factor(educ) + female + as.factor(race) + as.factor(marital) + (1|a1), data = comb)
 
-# How to do this:
-# aggregate pvote by unique dwnom, and PID of respondent
-combpd <- subset(comb, comb$pid3 == 'Democrat')
-combpr <- subset(comb, comb$pid3 == 'Republican')
-a <- ddply(combpd, c("sen2.dw1"), summarise, mean = mean(pvote.sen2, na.rm = TRUE))
-b <- ddply(combpr, c("sen2.dw1"), summarise, mean = mean(pvote.sen2, na.rm = TRUE))
-
-a <- subset(a, !is.na(sen2.dw1))
-b <- subset(b, !is.na(sen2.dw1))
-stopifnot(identical(a$sen2.dw1, b$sen2.dw1))
-
-# DW-Nom ranges for Ds
-range(combp$sen2.dw1[combp$sen2.party == 'Democrat'], na.rm = T)
-# -0.497 -0.216
-
-# DW-Nom ranges for Rs
-range(combp$sen2.dw1[combp$sen2.party == 'Republican'], na.rm = T)
-#  -0.052  0.900
+# Each senator contributes once to each party's comparison, including
+# senators with identical rounded scores.
+by_senator <- function(party) {
+  ddply(subset(combp, pid3 == party & sen2.party %in% c("Democrat", "Republican")),
+        c("sen2.id", "sen2.party", "sen2.dw1"), summarise,
+        mean = mean(pvote.sen2, na.rm = TRUE))
+}
+a <- by_senator("Democrat")
+b <- by_senator("Republican")
+stopifnot(identical(a$sen2.id, b$sen2.id), !anyDuplicated(a$sen2.id))
+democratic <- a$sen2.party == "Democrat"
+republican <- a$sen2.party == "Republican"
 
 # Higher values mean more liberal
 # How on average Dems. perceive Dems. - How on average Republicans perceive Dems.
-a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052]
+a$mean[democratic] - b$mean[democratic]
 # More Negative - Less Negative -.4 - (-.2) = Negative
-a$mean[a$sen2.dw1 > -.051] - b$mean[a$sen2.dw1 > -.051]
+a$mean[republican] - b$mean[republican]
 
-cor(a$sen2.dw1[a$sen2.dw1 > 0], a$mean[a$sen2.dw1 > 0] - b$mean[a$sen2.dw1 > 0])
-
-
-# Plot of Democratic Officials
-# As they become more liberal, Democrats perceptions ought to be 
-# As difference becomes greater, 
-plot(a$sen2.dw1[a$sen2.dw1 < -.052], a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052])
-abline(lm(I(a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052]) ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-
-abline(lm(a$mean[a$sen2.dw1 < -.052] - b$mean[a$sen2.dw1 < -.052] ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-
-# Plot of Democratic Officials
-plot(a$sen2.dw1[a$sen2.dw1 < -.272], a$mean[a$sen2.dw1 < -.272], ylim=c(0,.75), col="blue")
-points(a$sen2.dw1[a$sen2.dw1 < -.272], b$mean[a$sen2.dw1 < -.272], ylim=c(0,.75), col="red")
-lines(abline(lm(a$mean[a$sen2.dw1 < -.272] ~ a$sen2.dw1[a$sen2.dw1 < -.272])), col="blue")
-lines(abline(lm(b$mean[a$sen2.dw1 < -.272] ~ a$sen2.dw1[a$sen2.dw1 < -.272])), col="red")
-
-plot(a$sen2.dw1[a$sen2.dw1 > -.052], a$mean[a$sen2.dw1 > -.052], ylim=c(-.75,0), col="blue")
-points(a$sen2.dw1[a$sen2.dw1 > -.052], b$mean[a$sen2.dw1 > -.052], col="red")
-lines(abline(lm(a$mean[a$sen2.dw1 > -.052] ~ a$sen2.dw1[a$sen2.dw1 > -.052])), col="blue")
-lines(abline(lm(b$mean[a$sen2.dw1 > -.052] ~ a$sen2.dw1[a$sen2.dw1 > -.052])), col="red")
+cor(a$sen2.dw1[republican], a$mean[republican] - b$mean[republican])
 
 
-lines(lowess(a$mean[a$sen2.dw1 < -.252] ~a$sen2.dw1[a$sen2.dw1 < -.252], f=.5), col="blue")
-lines(lowess(b$mean[a$sen2.dw1 < -.252] ~a$sen2.dw1[a$sen2.dw1 < -.252], f =.5), col="red")
+plot(a$sen2.dw1[democratic], a$mean[democratic] - b$mean[democratic])
+abline(lm(I(a$mean[democratic] - b$mean[democratic]) ~ a$sen2.dw1[democratic]))
+
+for (group in list(democratic, republican)) {
+  score <- a$sen2.dw1[group]
+  plot(score, a$mean[group], ylim = range(a$mean[group], b$mean[group]), col = "blue")
+  points(score, b$mean[group], col = "red")
+  abline(lm(a$mean[group] ~ score), col = "blue")
+  abline(lm(b$mean[group] ~ score), col = "red")
+  lines(lowess(score, a$mean[group], f = .5), col = "blue")
+  lines(lowess(score, b$mean[group], f = .5), col = "red")
+}
 
 tiff("figs/perceptions.tiff", width = 580)
 par(mfrow = c(1, 2))
-boxplot(-a$mean[a$sen2.dw1 > -.052], -b$mean[a$sen2.dw1 > -.052], names = c("Democrats", "Republicans"), main = "Republican Senators")
-boxplot(-a$mean[a$sen2.dw1 < -.252], -b$mean[a$sen2.dw1 < -.252], names = c("Democrats", "Republicans"), main = "Democratic Senators")
+boxplot(-a$mean[republican], -b$mean[republican], names = c("Democrats", "Republicans"), main = "Republican Senators")
+boxplot(-a$mean[democratic], -b$mean[democratic], names = c("Democrats", "Republicans"), main = "Democratic Senators")
 dev.off()
-
-abline(lm(I(a$mean[a$sen2.dw1 < -.052]) ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-abline(lm(I(b$mean[a$sen2.dw1 < -.052]) ~ a$sen2.dw1[a$sen2.dw1 < -.052]))
-
-# Plot
-plot(a$sen2.dw1[a$sen2.dw1 > -.051], a$mean[a$sen2.dw1 > -.051])
-abline(lm(I(a$mean[a$sen2.dw1 > -.051]) ~ a$sen2.dw1[a$sen2.dw1 > -.051]))
-abline(lm(I(b$mean[a$sen2.dw1 > -.051]) ~ a$sen2.dw1[a$sen2.dw1 > -.051]))
-
 
 # Table 2
 # How do respondents account for actual distances

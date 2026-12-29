@@ -19,6 +19,9 @@ stopifnot(
 
 source("scripts/cces_analysis.R")
 stopifnot(
+  sum(democratic) == 44, sum(republican) == 55,
+  all(cces06$sen1.id[cces06$v1002 == "FL"] == 14651),
+  all(cces06$sen2.id[cces06$v1002 == "NE"] == 40103),
   sum(is.na(cces06$pvote.sen1)) == 5526, sum(is.na(cces06$pvote.sen2)) == 5636,
   sum(is.na(cces06$cself.vote)) == 204,
   with(combp, all(sameside == ifelse(pid3 == "Republican", cvote.sen2 < cself.vote,

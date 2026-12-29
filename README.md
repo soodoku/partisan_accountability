@@ -44,6 +44,12 @@ coding and samples. The scripts write figures to `figs/` and may replace
   with state indicators. All four lack a DW-NOMINATE score.
   The governor and president models exclude senators. Clustering by name
   treats different spellings of a name as separate groups.
+* For the 2006 CCES we match senators by state and surname in the 109th
+  Congress. Previously 61,428 respondent–senator slots drew a score from
+  the 108th Congress, and 173 Nebraska slots used Florida’s Nelson.
+  In all, 52,514 scores change. The 36 slots for DC remain missing.
+  Perception plots use the recorded party and count each of the 44
+  Democrats and 55 Republicans separately, even when scores coincide.
 * The CCES joint scale uses six items. Higher scores are more liberal.
   For Democrats a higher senator score is farther in the party direction,
   and for Republicans a lower score is farther in the party direction.

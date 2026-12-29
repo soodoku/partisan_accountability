@@ -88,39 +88,27 @@ cces06[ , to.names] <- sapply(cces06[ , from.names], function(x) car::recode(x, 
 # Get DW-Nominate
 # Load DW-Nominate data (senators only)
 dwnom <- foreign::read.dta("data/dwnominate.senate.DTA")
-dwnom<- subset(dwnom, cong > 107 & cong < 110)
-
-dwnom$sencces <- tolower(dwnom$name)
-dwnom$sencces[grep("kennedy", tolower(dwnom$name))] <- "kennedy"
-dwnom$sencces[grep("byrd",   tolower(dwnom$name))]  <- "byrd"
-dwnom$sencces[grep("levin",  tolower(dwnom$name))]  <- "levin"
-dwnom$sencces[grep("kerry",  tolower(dwnom$name))]  <- "kerry"
-dwnom$sencces[grep("smith",  tolower(dwnom$name))]  <- "smith"
-
-# Standardize CCES names
-# Senator 1 and 2
-cces06$v5015l <- tolower(cces06$v5015)
-cces06$v5017l <- tolower(cces06$v5017)
-
-# Senator 1
-cces06$sen1.last <- sapply(strsplit(cces06$v5015l, split = " "), function(x) tail(x, 1))
-# Fix Biden 
-cces06$sen1.last[grep("jr.", cces06$sen1.last)] <- "biden"
-
-# Senator 2
-cces06$sen2.last <- sapply(strsplit(cces06$v5017l, split = " "), function(x) tail(x, 1))
-# Fix Rockefeller
-cces06$sen2.last[grep("iv", cces06$sen2.last)] <- "rockefeller"
-
-# get DW-Nom. Data
-cces06$sen1.dw1  <- dwnom$dwnom1[match(cces06$sen1.last, dwnom$sencces)]
-cces06$sen2.dw1  <- dwnom$dwnom1[match(cces06$sen2.last, dwnom$sencces)]
-
-cces06$sencces.1 <- dwnom$sencces[match(cces06$sen1.last, dwnom$sencces)]
-cces06$sencces.2 <- dwnom$sencces[match(cces06$sen2.last, dwnom$sencces)]
-
-cces06$sen1.dwp  <- dwnom$party[match(cces06$sen1.last, dwnom$sencces)]
-cces06$sen2.dwp  <- dwnom$party[match(cces06$sen2.last, dwnom$sencces)]
+# The file truncates state names to seven characters. Florida and
+# Nebraska both elected a Nelson, so a surname alone cannot identify a seat.
+dwnom <- subset(dwnom, cong == 109 & state != 99)
+states <- substr(toupper(state.name), 1, 7)
+abbr <- state.abb[match(dwnom$statenm, states)]
+keys <- paste(abbr, sub(" .*", "", dwnom$name))
+stopifnot(!anyNA(abbr), !anyDuplicated(keys))
+for (slot in 1:2) {
+  prefix <- paste0("sen", slot, ".")
+  full <- cces06[[paste0("v", 5013 + 2 * slot)]]
+  surname <- sub(".* ", "", sub(", (Jr[.]|IV)$", "", full))
+  idx <- match(paste(cces06$v1002, toupper(surname)), keys)
+  party <- c(Democrat = 100, Republican = 200, Independent = 328)
+  observed <- cces06[[paste0(prefix, "party")]]
+  stopifnot(all(is.na(idx) == (cces06$v1002 == "DC")),
+            all(dwnom$party[idx[!is.na(idx)]] == party[as.character(observed[!is.na(idx)])]))
+  cces06[[paste0(prefix, "last")]] <- surname
+  cces06[[paste0(prefix, "id")]] <- dwnom$idno[idx]
+  cces06[[paste0(prefix, "dw1")]] <- dwnom$dwnom1[idx]
+  cces06[[paste0(prefix, "dwp")]] <- dwnom$party[idx]
+}
 
 # Validation
 # all senators
@@ -259,8 +247,8 @@ sen1.names  <- paste0("sen1.", c("abortion", "stemcell", "levin", "imm", "minwag
 sen2.names  <- paste0("sen2.", c("abortion", "stemcell", "levin", "imm", "minwage", "gains", "cafta"))
 self.names  <- paste0("self.", c("abortion", "stemcell", "levin", "imm", "minwage", "gains", "cafta"))
 
-a <- cces06[!duplicated(cces06$sen1.last), sen1.names[1:6]]
-b <- cces06[!duplicated(cces06$sen2.last), sen2.names[1:6]]
+a <- cces06[!duplicated(cces06$sen1.id), sen1.names[1:6]]
+b <- cces06[!duplicated(cces06$sen2.id), sen2.names[1:6]]
 c <- cces06[ , self.names[1:6]]
 
 names(a) <- names(b) <- names(c)
