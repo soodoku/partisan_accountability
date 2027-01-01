@@ -30,11 +30,11 @@ Sood, Gaurav, and Shanto Iyengar. 2018. All in the Eye of the Beholder: Asymmetr
 
 ## 🔗 Adjacent Repositories
 
-- [soodoku/partisan_broadband](https://github.com/soodoku/partisan_broadband) — Replication materials for The Hostile Audience: broadband access and partisan affect \(AJPS 2017\)
-- [soodoku/partisan_heads](https://github.com/soodoku/partisan_heads) — Replication Materials for "The Parties in our Heads: Misperceptions About Party Composition and Their Consequences"
-- [soodoku/kirkuk](https://github.com/soodoku/kirkuk) — Data and scripts behind the paper "What Future For Kirkuk?"
+- [soodoku/partisan_heads](https://github.com/soodoku/partisan_heads) — Replication materials for "The Parties in our Heads: Misperceptions About Party Composition and Their Consequences" \(The Journal of Politics, 2018\)
+- [soodoku/mass_opinion](https://github.com/soodoku/mass_opinion) — Replications and cross-study tests of John Zaller’s The Nature and Origins of Mass Opinion
 - [soodoku/partisan_scandal](https://github.com/soodoku/partisan_scandal) — Partisan Scandals
-- [soodoku/speech-learn](https://github.com/soodoku/speech-learn) — Modeling Relationship Between Congressional Speech and Ideology
+- [soodoku/partisan_affect](https://github.com/soodoku/partisan_affect) — Replication materials for "Affect, Not Ideology: A Social Identity Perspective on Polarization" \(Public Opinion Quarterly, 2012\)
+- [soodoku/partisan_heads_2015](https://github.com/soodoku/partisan_heads_2015) — Replication Materials for "The Partisans in our Heads" \(Ahler and Sood, 2015\)
 
 _Powered by [Adjacent](https://github.com/gojiplus/adjacent)_
 
